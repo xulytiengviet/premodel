@@ -1,3 +1,33 @@
+# PreModel — CVNSS4.0 Signal LLS
+
+**Một file HTML tự huấn luyện** · demo ba tín hiệu đỏ/vàng/xanh. [Demo GitHub Pages](https://xulytiengviet.github.io/premodel/) · [Đọc toàn bộ mã nguồn](index.html).
+
+Mở `index.html` trong trình duyệt (cả offline). Hệ thống tự sinh dữ liệu RGB có nhiễu, huấn luyện từ trọng số ngẫu nhiên, chọn checkpoint bằng validation, kiểm thử riêng và tự mô phỏng nhận diện mỗi 1,1 giây. Có nút huấn luyện lại bằng seed khác, dừng/tiếp tục, thử mẫu tiếp và xuất JSON trọng số + báo cáo. Không thư viện ngoài, API, chat/instruction tuning hay serving.
+
+## Lõi huấn luyện
+
+- Tái sử dụng cấu trúc vòng lặp của nanoGPT `train.py`: `getBatch`, warmup + cosine decay, forward/backward, cross-entropy, gradient clipping, AdamW, validation, checkpoint và timing.
+- Mô hình mới MLP 12 → 24 → 3, 387 tham số Float32 (1.548 byte trọng số). Là LLS phân loại tín hiệu hẹp, không phải GPT sinh văn bản; không dùng trọng số GPT.
+- Nhãn đích CVNSS4.0 được xác minh bằng oracle v5.0.0-audit-safe: đèn đỏ = `denl doz` (−1), đèn vàng = `denl vagl` (0), đèn xanh = `denl xahp` (+1).
+- Base27 profile `cdc-msb-space-last`: lượng tử ba kênh RGB thành 27 mức/kênh, mã hóa 9 balanced trits và tái dựng 3 giá trị kênh. Mô hình sử dụng 12 đặc trưng đó, nhưng trọng số vẫn Float32. Không phải lượng tử hóa trọng số tam phân.
+- 900 train / 180 validation / 240 test, không trùng vector Base27 giữa hoặc trong các tập; cùng một bộ mô phỏng sinh dữ liệu. Không huấn luyện trực tiếp từ văn bản CQN.
+
+## Kiểm thử lõi thực tế (Node.js 24, CPU)
+
+| Seed | Đúng/test | Accuracy | Validation loss ban đầu → tốt nhất |
+| --- | ---: | ---: | ---: |
+| 42 | 238/240 | 99,17% | 1,1993 → 0,0319 |
+| 108 | 236/240 | 98,33% | 0,8726 → 0,0901 |
+| 2026 | 235/240 | 97,92% | 1,3086 → 0,0642 |
+
+Kết quả chỉ trên dữ liệu mô phỏng, không phải nhận diện camera thật. Không dùng để điều khiển giao thông. Thời gian chạy và độ chính xác hiển thị trên demo là số đo trực tiếp của mỗi phiên chạy. Tích hợp CVNSS4.0 ở nhãn và Base27/trit ở biểu diễn cảm biến; không nhúng runtime CDCABI đầy đủ.
+
+## Nền tảng gốc
+
+Giữ nguyên các file nanoGPT và giấy phép MIT (Copyright (c) 2022 Andrej Karpathy). Nội dung README upstream bên dưới được lưu nguyên trạng.
+
+---
+
 
 # nanoGPT
 
