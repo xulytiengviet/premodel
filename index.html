@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PreModel · CVNSS4.0 Signal Lab</title>
+<style>
+:root{color-scheme:dark;--bg:#0c1118;--panel:#141c27;--line:#293647;--fg:#e7edf6;--muted:#9aabbf;--red:#ff6576;--yellow:#ffc857;--green:#32d298;--blue:#8ab3ff}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{width:min(1160px,calc(100% - 36px));margin:32px auto}
+header{display:flex;align-items:end;justify-content:space-between;gap:24px;margin-bottom:24px}
+h1{font-size:clamp(28px,4vw,43px);letter-spacing:-.045em;line-height:1.1;margin:4px 0 8px}
+h2{font-size:17px;margin:0 0 12px}
+p{margin:0;color:var(--muted)}
+small,.muted{color:var(--muted)}
+.eyebrow{color:var(--green);font-size:12px;letter-spacing:.1em;text-transform:uppercase}
+.mono,code,.value{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-variant-numeric:tabular-nums}
+.controls,.row{display:flex;align-items:center;gap:10px}
+.row{justify-content:space-between}
+.controls{flex-wrap:wrap}
+button,select{font:inherit;color:var(--fg);background:#223044;border:1px solid var(--line);border-radius:8px;padding:9px 12px}
+button{cursor:pointer;font-weight:650}
+button:disabled{cursor:not-allowed;opacity:.4}
+button:hover:not(:disabled){filter:brightness(1.2)}
+button.primary{background:var(--green);color:#092017;border-color:var(--green)}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.metric,.panel{padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;min-width:0}
+.metric p{font-size:12px}
+.value{font-weight:700;letter-spacing:-.035em;font-size:clamp(19px,2.5vw,27px);white-space:nowrap}
+.grid{display:grid;grid-template-columns:1.05fr .95fr;gap:16px}
+.bottom{margin-top:16px}
+.progress,.bar{background:#27313e;border-radius:20px;overflow:hidden;height:7px}
+.progress{margin:10px 0 15px}
+#fill{height:100%;background:var(--green);width:0;transition:width .12s}
+canvas{display:block;width:100%;height:205px;background:#0d141e;border-radius:8px}
+.badge{font:12px ui-monospace,monospace;padding:5px 10px;border:1px solid var(--line);border-radius:30px;white-space:nowrap}
+.ok{color:var(--green)}.warn{color:var(--yellow)}.bad{color:var(--red)}
+.legend{display:flex;gap:15px;margin:8px 0 12px;font-size:12px}
+.log{background:#0b121c;border-radius:8px;height:142px;overflow:auto;white-space:pre-wrap;padding:10px;font:11px/1.7 ui-monospace,monospace;color:#afc0d2}
+.signal-grid{display:grid;grid-template-columns:96px 1fr;gap:24px;align-items:center;margin:16px 0}
+.signal{padding:12px;width:83px;background:#080c12;border:1px solid #3a4759;border-radius:19px;display:grid;gap:8px;margin:auto}
+.lamp{aspect-ratio:1;border-radius:50%;opacity:.15;background:var(--color);transition:opacity .15s}
+.lamp.on{opacity:1;box-shadow:0 0 19px var(--color)}
+.prediction{font-size:30px;font-weight:750;letter-spacing:-.035em}
+.data-line{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.data-line code{font-size:12px;text-align:right;overflow-wrap:anywhere}
+#swatch{width:32px;height:32px;border:1px solid #8593a3;border-radius:7px}
+.prob-line{display:grid;grid-template-columns:50px 1fr 62px;align-items:center;gap:8px;margin:8px 0;font-size:13px}
+.bar>div{width:0;height:100%;background:var(--color);transition:width .15s}
+table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}
+th,td{padding:8px;border-bottom:1px solid var(--line)}
+.num{text-align:right;font-family:ui-monospace,monospace}
+.note{margin-top:12px;padding:12px;border-left:3px solid var(--yellow);background:#1d2025;color:var(--muted);font-size:13px}
+footer{font-size:12px;color:var(--muted);margin:20px 0}
+a{color:var(--blue)}
+@media(max-width:850px){header{flex-direction:column;align-items:start}.grid{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:420px){main{width:calc(100% - 22px);margin:18px auto}.panel{padding:13px}.signal-grid{gap:12px}.value{font-size:19px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div>
+<div class="eyebrow mono">PREMODEL / CVNSS4.0</div>
+<h1>Huấn luyện LLS nhận diện tín hiệu</h1>
+<p>Đỏ · Vàng · Xanh — mô hình nhỏ được học từ đầu trong trình duyệt.</p>
+</div>
+<div class="controls">
+<label for="seed">Seed</label><select id="seed"><option>42</option><option>108</option><option>2026</option></select>
+<button class="primary" id="train">Huấn luyện lại</button>
+<button id="pause" disabled>Dừng mô phỏng</button>
+</div>
+</header>
+<section class="metrics">
+<div class="metric"><p>Tham số Float32</p><div class="value" id="params">—</div><small id="bytes">—</small></div>
+<div class="metric"><p>Validation loss</p><div class="value" id="loss">—</div><small>Cross-entropy</small></div>
+<div class="metric"><p>Test accuracy</p><div class="value" id="acc">—</div><small id="correct">240 mẫu riêng</small></div>
+<div class="metric"><p>Thời gian train</p><div class="value" id="time">—</div><small id="compute">—</small></div>
+</section>
+<div class="grid">
+<section class="panel">
+<div class="row"><h2>Vòng lặp huấn luyện</h2><span class="badge" id="status" aria-live="polite">CHỜ</span></div>
+<div class="row"><small id="step">Step 0 / 240</small><small id="lr" class="mono">LR —</small></div>
+<div id="progress" class="progress" role="progressbar" aria-label="Tiến độ huấn luyện" aria-valuemin="0" aria-valuemax="240" aria-valuenow="0"><div id="fill"></div></div>
+<canvas id="chart" role="img" aria-label="Biểu đồ loss thực tế của train và validation"></canvas>
+<div class="legend"><span style="color:var(--blue)">● Train</span><span style="color:var(--green)">● Validation</span><span class="mono" id="best"></span></div>
+<div class="log" id="log" aria-label="Nhật ký"></div>
+</section>
+<section class="panel">
+<div class="row"><h2>Nhận diện tự động</h2><span class="badge" id="match">CHƯA TRAIN</span></div>
+<div class="signal-grid">
+<div class="signal" aria-label="Tín hiệu thực tế mô phỏng">
+<div class="lamp" id="lamp0" style="--color:#ff4959"></div>
+<div class="lamp" id="lamp1" style="--color:#ffca38"></div>
+<div class="lamp" id="lamp2" style="--color:#28e485"></div>
+</div>
+<div>
+<small>Nhãn thực tế mô phỏng</small><div id="truth" class="mono">—</div>
+<small>LLS dự đoán</small><div class="prediction" id="prediction">—</div>
+<code id="code" style="color:var(--blue)">—</code><div><small id="inferTime">Suy luận: —</small></div>
+</div>
+</div>
+<div class="data-line"><span class="muted">RGB cảm biến</span><div class="row"><div id="swatch"></div><code id="rgb">—</code></div></div>
+<div class="data-line"><span class="muted">Base27 · 3 ký hiệu</span><code id="base">—</code></div>
+<div class="data-line"><span class="muted">9 balanced trits</span><code id="trits">—</code></div>
+<div class="data-line"><span class="muted">Mã trạng thái</span><code id="trit">—</code></div>
+<div class="prob-line"><span>Đỏ</span><div class="bar"><div id="prob0" style="--color:var(--red)"></div></div><span id="pct0" class="mono">—</span></div>
+<div class="prob-line"><span>Vàng</span><div class="bar"><div id="prob1" style="--color:var(--yellow)"></div></div><span id="pct1" class="mono">—</span></div>
+<div class="prob-line"><span>Xanh</span><div class="bar"><div id="prob2" style="--color:var(--green)"></div></div><span id="pct2" class="mono">—</span></div>
+<div class="row"><small id="live">Mô phỏng: 0 mẫu</small><button id="next" disabled>Thử mẫu tiếp</button></div>
+</section>
+</div>
+<div class="grid bottom">
+<section class="panel">
+<div class="row"><h2>Kiểm thử tách riêng</h2><button id="export" disabled>Xuất JSON</button></div>
+<table>
+<thead><tr><th>Thực tế / Dự đoán</th><th class="num">Đỏ</th><th class="num">Vàng</th><th class="num">Xanh</th><th class="num">Recall</th></tr></thead>
+<tbody id="matrix"><tr><td colspan="5">Chờ kết quả.</td></tr></tbody>
+</table>
+<p id="detail" style="margin-top:10px">Tập test không tham gia chọn checkpoint; không trùng vector Base27 giữa các tập.</p>
+</section>
+<section class="panel">
+<h2>Dữ liệu và biểu diễn</h2>
+<table><thead><tr><th>Nhãn CQN</th><th>CVNSS4.0</th><th class="num">Trạng thái</th></tr></thead>
+<tbody><tr><td>Đèn đỏ</td><td><code>denl doz</code></td><td class="num">−1</td></tr>
+<tr><td>Đèn vàng</td><td><code>denl vagl</code></td><td class="num">0</td></tr>
+<tr><td>Đèn xanh</td><td><code>denl xahp</code></td><td class="num">+1</td></tr></tbody></table>
+<p style="margin-top:10px">900 train · 180 validation · 240 test. RGB tổng hợp có nhiễu, biến thiên độ sáng và không trùng vector Base27. Base27: <code>cdc-msb-space-last</code>.</p>
+<div class="note">Mô phỏng nghiên cứu, không dùng cho điều khiển giao thông hay camera thật. Ba nhãn CVNSS4.0 được xác minh bằng oracle 5.0.0-audit-safe, không phải bộ chuyển đổi tổng quát.</div>
+</section>
+</div>
+<footer>Lõi một file, không API, không chat/instruction tuning, không serving. Cấu trúc vòng lặp từ <a href="https://github.com/xulytiengviet/premodel/blob/master/train.py">nanoGPT train.py</a> (MIT). <a href="https://github.com/xulytiengviet/premodel">Repository</a></footer>
+</main>
+<script>
+"use strict";
+/* PreModel Signal LLS 0.1.0. Adapted nanoGPT train loop structure.
+ * Original nanoGPT: Copyright (c) 2022 Andrej Karpathy, MIT (see LICENSE).
+ * New browser MLP, not a GPT or generative language model.
+ */
+const LABELS=[
+  {cqn:"Đèn đỏ",cvss:"denl doz",trit:-1},
+  {cqn:"Đèn vàng",cvss:"denl vagl",trit:0},
+  {cqn:"Đèn xanh",cvss:"denl xahp",trit:1}
+];
+const C={I:12,H:24,K:3,steps:240,batch:32,warmup:12,lr:.018,minLR:.0018,
+  decay:.001,clip:1,evalEvery:10,train:300,val:60,test:80};
+const B1=C.I*C.H,W2=B1+C.H,B2=W2+C.H*C.K,N=B2+C.K;
+const ALPHABET="abcdefghijklmnopqrstuvwxyz ";
+const $=id=>document.getElementById(id);
+const pct=x=>(100*x).toFixed(1)+"%";
+const clip=(x,a,b)=>Math.max(a,Math.min(b,x));
+function rng(seed) {
+  let a=seed>>>0;
+  return ()=>{
+    a=(a+0x6D2B79F5)>>>0;
+    let t=a;t=Math.imul(t^(t>>>15),t|1);
+    t^=t+Math.imul(t^(t>>>7),t|61);
+    return ((t^(t>>>14))>>>0)/4294967296;
+  };
+}
+function normal(r){
+  return Math.sqrt(-2*Math.log(Math.max(1e-12,r())))*Math.cos(2*Math.PI*r());
+}
+function base27(n){
+  if(!Number.isInteger(n)||n<0||n>26)throw Error("Invalid Base27 digit");
+  // CDC profile, MSB first. Digit 0 -> -1,-1,-1; 26 -> 1,1,1.
+  return {symbol:ALPHABET[n],trits:[Math.floor(n/9)-1,Math.floor(n/3)%3-1,n%3-1]};
+}
+function features(rgb){
+  const codes=rgb.map(v=>base27(Math.round(clip(v,0,255)*26/255)));
+  const trits=codes.flatMap(c=>c.trits),x=trits.slice();
+  // Reconstruct normalized channel values from the same three trits.
+  for(let i=0;i<9;i+=3)x.push((9*trits[i]+3*trits[i+1]+trits[i+2])/13);
+  return {x,trits,text:codes.map(c=>c.symbol).join("")};
+}
+function sample(y,r){
+  const center=[[.94,.13,.07],[.91,.74,.08],[.14,.90,.09]][y];
+  const light=.45+.55*r(),ambient=.03+.095*r();
+  const rgb=center.map(v=>Math.round(255*clip(light*v+ambient+.085*normal(r),0,1)));
+  return {rgb,y,x:features(rgb).x}; // No truth label in features.
+}
+function splits(seed){
+  const seen=new Set();
+  function make(n,s){
+    const r=rng(s),out=[];
+    for(let y=0;y<3;y++)for(let i=0;i<n;i++){
+      let row,key,tries=0;
+      do{row=sample(y,r);key=features(row.rgb).text;if(++tries>10000)throw Error("Split collision limit");}
+      while(seen.has(key));
+      seen.add(key);out.push(row);
+    }
+    for(let i=out.length-1;i>0;i--){
+      const j=Math.floor(r()*(i+1));[out[i],out[j]]=[out[j],out[i]];
+    }
+    return out;
+  }
+  return {train:make(C.train,seed+11),val:make(C.val,seed+23),test:make(C.test,seed+37)};
+}
+function init(seed){
+  const r=rng(seed),w=new Float32Array(N);
+  for(let i=0;i<B1;i++)w[i]=normal(r)*Math.sqrt(2/(C.I+C.H));
+  for(let i=W2;i<B2;i++)w[i]=normal(r)*Math.sqrt(2/(C.H+C.K));
+  return {w,m:new Float32Array(N),v:new Float32Array(N),t:0};
+}
+function forward(w,x){
+  const h=new Float32Array(C.H),p=new Float32Array(3);
+  for(let j=0;j<C.H;j++){
+    let z=w[B1+j];for(let i=0;i<C.I;i++)z+=w[i*C.H+j]*x[i];
+    h[j]=Math.tanh(z);
+  }
+  for(let k=0;k<3;k++){
+    let z=w[B2+k];for(let j=0;j<C.H;j++)z+=h[j]*w[W2+j*3+k];
+    p[k]=z;
+  }
+  const max=Math.max(...p);
+  let sum=0;
+  for(let k=0;k<3;k++){p[k]=Math.exp(p[k]-max);sum+=p[k];}
+  for(let k=0;k<3;k++)p[k]/=sum;
+  return {h,p};
+}
+function argmax(p){return p.reduce((b,x,i)=>x>p[b]?i:b,0);}
+function backward(w,row,g){
+  const {h,p}=forward(w,row.x),dz=p.slice();
+  dz[row.y]-=1;
+  for(let k=0;k<3;k++)g[B2+k]+=dz[k];
+  for(let j=0;j<C.H;j++){
+    let dh=0;
+    for(let k=0;k<3;k++){g[W2+j*3+k]+=h[j]*dz[k];dh+=w[W2+j*3+k]*dz[k];}
+    const da=dh*(1-h[j]*h[j]);g[B1+j]+=da;
+    for(let i=0;i<C.I;i++)g[i*C.H+j]+=row.x[i]*da;
+  }
+  return -Math.log(Math.max(1e-9,p[row.y]));
+}
+function getLR(step){
+  // nanoGPT linear warmup and cosine learning-rate decay.
+  if(step<C.warmup)return C.lr*(step+1)/(C.warmup+1);
+  const r=clip((step-C.warmup)/(C.steps-C.warmup),0,1);
+  return C.minLR+.5*(1+Math.cos(Math.PI*r))*(C.lr-C.minLR);
+}
+function getBatch(rows,r){
+  return Array.from({length:C.batch},()=>rows[Math.floor(r()*rows.length)]);
+}
+function update(model,batch,lr){
+  // Forward / backward / mean gradient / clipping / AdamW / zero grad.
+  const g=new Float32Array(N);let loss=0,norm=0;
+  for(const row of batch)loss+=backward(model.w,row,g);
+  for(let i=0;i<N;i++){g[i]/=batch.length;norm+=g[i]*g[i];}
+  const scale=Math.min(1,C.clip/Math.max(1e-12,Math.sqrt(norm)));
+  model.t++;
+  for(let i=0;i<N;i++){
+    const d=g[i]*scale;
+    model.m[i]=.9*model.m[i]+.1*d;model.v[i]=.999*model.v[i]+.001*d*d;
+    const mh=model.m[i]/(1-.9**model.t),vh=model.v[i]/(1-.999**model.t);
+    const decay=(i<B1||(i>=W2&&i<B2))?C.decay:0;
+    model.w[i]-=lr*(mh/(Math.sqrt(vh)+1e-8)+decay*model.w[i]);
+    if(!Number.isFinite(model.w[i]))throw Error("Non-finite weight");
+  }
+  return loss/batch.length;
+}
+function estimateLoss(w,rows){
+  let loss=0,correct=0;
+  const cm=Array.from({length:3},()=>[0,0,0]);
+  for(const row of rows){
+    const {p}=forward(w,row.x),pred=argmax(p);
+    loss-=Math.log(Math.max(1e-9,p[row.y]));correct+=Number(pred===row.y);cm[row.y][pred]++;
+  }
+  return {loss:loss/rows.length,accuracy:correct/rows.length,correct,n:rows.length,cm};
+}
+const state={weights:null,history:[],report:null,timer:null,paused:false,n:0,right:0,r:null};
+function status(text,css=""){
+  $("status").textContent=text;$("status").className="badge "+css;
+}
+function log(text){
+  $("log").textContent+=text+"\n";$("log").scrollTop=$("log").scrollHeight;
+}
+function draw(){
+  const c=$("chart"),rect=c.getBoundingClientRect(),d=devicePixelRatio||1;
+  c.width=Math.max(1,rect.width*d);c.height=Math.max(1,rect.height*d);
+  const ctx=c.getContext("2d");ctx.scale(d,d);
+  const x0=39,x1=rect.width-12,y0=12,y1=rect.height-23;
+  const top=Math.max(1.2,...state.history.flatMap(e=>[e.train.loss,e.val.loss]))*1.05;
+  ctx.font="10px monospace";ctx.fillStyle="#9aabbf";ctx.strokeStyle="#293647";
+  for(let i=0;i<=4;i++){
+    const v=top*i/4,y=y1-(y1-y0)*i/4;
+    ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(x1,y);ctx.stroke();ctx.fillText(v.toFixed(2),3,y+3);
+  }
+  for(const [key,color] of [["train","#8ab3ff"],["val","#32d298"]]){
+    ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=2;
+    state.history.forEach((e,i)=>{
+      const x=x0+(x1-x0)*e.step/C.steps,y=y1-(y1-y0)*e[key].loss/top;
+      i?ctx.lineTo(x,y):ctx.moveTo(x,y);
+    });
+    ctx.stroke();
+  }
+  ctx.fillText("0",x0,y1+16);ctx.fillText(String(C.steps),x1-20,y1+16);
+}
+function reset(){
+  clearInterval(state.timer);state.timer=null;state.paused=false;state.n=state.right=0;state.weights=null;
+  state.history=[];state.report=null;
+  $("log").textContent=$("best").textContent="";
+  for(const id of ["acc","loss","truth","prediction","code","rgb","base","trits","trit"])$(id).textContent="—";
+  for(let i=0;i<3;i++){
+    $("lamp"+i).classList.remove("on");$("prob"+i).style.width="0";$("pct"+i).textContent="—";
+  }
+  $("swatch").style.background="";$("inferTime").textContent="Suy luận: —";$("live").textContent="Mô phỏng: 0 mẫu";
+  $("match").textContent="ĐANG TRAIN";$("match").className="badge";
+  $("correct").textContent="240 mẫu riêng";$("pause").textContent="Dừng mô phỏng";
+  $("matrix").innerHTML='<tr><td colspan="5">Chờ checkpoint tốt nhất...</td></tr>';
+  $("detail").textContent="Tập test không tham gia chọn checkpoint.";
+  for(const id of ["train","seed","next","pause","export"])$(id).disabled=true;
+}
+function renderTest(test){
+  $("acc").textContent=pct(test.accuracy);$("correct").textContent=test.correct+"/"+test.n+" mẫu đúng";
+  $("matrix").replaceChildren();
+  test.cm.forEach((row,y)=>{
+    const tr=document.createElement("tr");
+    [LABELS[y].cqn,...row,pct(row[y]/row.reduce((a,b)=>a+b,0))].forEach((v,j)=>{
+      const td=document.createElement("td");td.textContent=v;
+      if(j){td.className="num";if(j===y+1)td.classList.add("ok");}tr.append(td);
+    });$("matrix").append(tr);
+  });
+  $("detail").textContent="Test loss: "+test.loss.toFixed(4)+" · "+test.correct+"/"+test.n+" đúng; đánh giá sau huấn luyện.";
+}
+const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+async function train(){
+  const seed=Number($("seed").value);
+  reset();status("TRAINING","warn");$("params").textContent=N;$("bytes").textContent=N*4+" bytes trọng số";
+  let best=null,compute=0;
+  const started=performance.now();
+  try{
+    const data=splits(seed),model=init(seed+59),batchRandom=rng(seed+71);
+    log("Seed "+seed+" | "+data.train.length+" train / "+data.val.length+" val / "+data.test.length+" test");
+    log("CVNSS4.0 labels; Base27 / balanced trit sensor vector");
+    // Core training loop mirrors nanoGPT: eval, best checkpoint, LR, update.
+    for(let step=0;step<=C.steps;step++){
+      const t0=performance.now();
+      if(step%C.evalEvery===0||step===C.steps){
+        const tr=estimateLoss(model.w,data.train),val=estimateLoss(model.w,data.val);
+        state.history.push({step,train:tr,val});
+        if(!best||val.loss<best.loss)best={loss:val.loss,step,w:model.w.slice()};
+        $("loss").textContent=val.loss.toFixed(4);$("best").textContent="Best @ "+best.step;
+        log("step "+String(step).padStart(3)+" | "+tr.loss.toFixed(4)+" / "+val.loss.toFixed(4)+" | val "+pct(val.accuracy));
+        draw();
+      }
+      const lr=getLR(step);
+      if(step<C.steps)update(model,getBatch(data.train,batchRandom),lr);
+      compute+=performance.now()-t0;
+      if(step%4===0||step===C.steps){
+        $("step").textContent="Step "+step+" / "+C.steps;$("lr").textContent="LR "+lr.toFixed(5);
+        $("fill").style.width=100*step/C.steps+"%";$("progress").setAttribute("aria-valuenow",step);
+        $("time").textContent=((performance.now()-started)/1000).toFixed(2)+" s";
+        $("compute").textContent="Loop + đánh giá: "+compute.toFixed(0)+" ms";
+        await frame(); // actual progress and computation; no simulated loss.
+      }
+    }
+    state.weights=best.w;
+    const t0=performance.now(),test=estimateLoss(best.w,data.test),testMs=performance.now()-t0;
+    const wallMs=performance.now()-started;
+    state.report={version:"0.1.0",seed,config:C,labels:LABELS,parameters:N,history:state.history,
+      representation:"CVNSS4.0 labels; cdc-msb-space-last Base27 sensor features",
+      data:"synthetic RGB; no exact Base27 feature duplicate within or between splits; shared generator",
+      checkpoint:{step:best.step,valLoss:best.loss,weights:Array.from(best.w)},test,wallMs,loopMs:compute,testMs,
+      warning:"Synthetic only. Not for traffic control or real cameras."};
+    renderTest(test);$("time").textContent=(wallMs/1000).toFixed(2)+" s";$("loss").textContent=best.loss.toFixed(4);
+    log("TEST "+test.correct+"/"+test.n+" | "+pct(test.accuracy)+" | best step "+best.step);
+    for(const id of ["pause","next","export"])$(id).disabled=false;
+    status("HOÀN THÀNH","ok");state.r=rng(seed+113);simulate();auto();
+  }catch(err){status("LỖI","bad");log(String(err));console.error(err);}
+  finally{$("train").disabled=$("seed").disabled=false;}
+}
+function simulate(){
+  if(!state.weights)return;
+  const y=Math.floor(state.r()*3),row=sample(y,state.r),encoded=features(row.rgb);
+  const t0=performance.now(),{p}=forward(state.weights,encoded.x),pred=argmax(p),ms=performance.now()-t0;
+  state.n++;state.right+=Number(pred===y);
+  for(let i=0;i<3;i++){
+    $("lamp"+i).classList.toggle("on",i===y);$("prob"+i).style.width=pct(p[i]);$("pct"+i).textContent=pct(p[i]);
+  }
+  $("truth").textContent=LABELS[y].cqn;$("prediction").textContent=LABELS[pred].cqn;
+  $("prediction").style.color=["var(--red)","var(--yellow)","var(--green)"][pred];
+  $("code").textContent=LABELS[pred].cvss;$("rgb").textContent=row.rgb.join(" / ");
+  $("swatch").style.background="rgb("+row.rgb.join(",")+")";
+  $("base").textContent=Array.from(encoded.text,c=>c===" "?"␠":c).join(" · ");
+  $("trits").textContent=encoded.trits.map(t=>t<0?"−":t>0?"+":"0").join(" ");
+  $("trit").textContent=(LABELS[pred].trit>0?"+":"")+LABELS[pred].trit;
+  $("inferTime").textContent="Suy luận: "+ms.toFixed(3)+" ms | "+pct(p[pred]);
+  $("match").textContent=y===pred?"ĐÚNG":"SAI";$("match").className="badge "+(y===pred?"ok":"bad");
+  $("live").textContent="Mô phỏng: "+state.right+"/"+state.n+" đúng · "+pct(state.right/state.n);
+}
+function auto(){
+  clearInterval(state.timer);
+  if(!state.paused)state.timer=setInterval(simulate,1100);
+}
+function download(){
+  if(!state.report)return;
+  const url=URL.createObjectURL(new Blob([JSON.stringify(state.report,null,2)],{type:"application/json"}));
+  const a=document.createElement("a");a.href=url;a.download="premodel-signal-"+state.report.seed+".json";a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),500);
+}
+$("train").addEventListener("click",train);
+$("next").addEventListener("click",simulate);
+$("pause").addEventListener("click",()=>{
+  state.paused=!state.paused;$("pause").textContent=state.paused?"Tiếp tục mô phỏng":"Dừng mô phỏng";auto();
+});
+$("export").addEventListener("click",download);
+window.addEventListener("resize",draw);
+if(base27(0).trits.join()!=="-1,-1,-1"||base27(26).trits.join()!=="1,1,1"||
+new Set(LABELS.map(v=>v.cvss)).size!==3)throw Error("Base27 or label fixture failed");
+train();
+</script>
+</body>
+</html>
